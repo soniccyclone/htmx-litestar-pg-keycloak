@@ -273,3 +273,46 @@ asked for a decision on it. necklace-spec names this exact trap — "a well-word
 progress, which is the trap. Check its shape, not how it feels." The shape test is whether the
 constraints already listed in the same document force an answer. For all three, they did. A question
 survives only if two answers remain defensible *after* every stated constraint is applied.
+
+### Correction: Podman is not a constraint
+
+The session-opening entry above called Podman "**No Docker**" and flagged podman-compose as "a live
+risk for the one-press claim." Both framings are wrong and the correction matters beyond this
+project, so it is recorded here and in persistent memory rather than only patched in `spec.md`.
+
+Wrong on the facts, verified on this machine and against Podman's own tooling:
+
+- **Podman serves a Docker-compatible API socket.** `/run/user/1000/podman/podman.sock` already
+  exists; `podman.socket` is a ready systemd user unit, merely not enabled. So "there is no docker
+  socket" was false.
+- **Real Compose v2 is the preferred provider.** `podman compose --help`, verbatim: "The default
+  compose providers are docker-compose and podman-compose. If installed, **docker-compose takes
+  precedence** since it is the original implementation of the Compose specification," and it "sets
+  up the environment in a way to let the compose provider communicate transparently with the local
+  Podman socket." Using podman-compose here is a consequence of what happens to be installed, not a
+  platform limit. "Compose v2 Go behaviour is unavailable" was false.
+- **Images are OCI.** crun 1.21, netavark, cgroups v2, overlay, OCI spec 1.0.0. Anything built here
+  runs under any OCI runtime.
+- **The privileged-port claim was misattributed.** `net.ipv4.ip_unprivileged_port_start = 1024` is a
+  *rootless* property — Docker's rootless mode has the identical restriction and root Docker does
+  not. It is not a Podman property, and it is tunable. The template binds 8000/5432/18080 anyway,
+  so it never applied.
+
+And the probes had already said so. Health-gated ordering, named volumes, and healthchecks were all
+measured working *before* I wrote the constraint bullet claiming a divergence risk. The data
+contradicted the framing and the framing won anyway.
+
+Root cause: training-corpus bias. Docker is over-represented as the default, so Podman gets written
+up as the substitute-with-caveats even when direct measurement shows parity. This is precisely the
+frequency-as-negative-evidence trap in the standing instructions, and it is worth noticing that it
+survived contact with my own contradicting measurements — which is what makes it a bias rather than
+an error.
+
+Podman's actual advantages over Docker, since the comparison was raised: daemonless (containers are
+direct children of the user, no privileged long-running daemon), rootless by default, and native
+systemd integration through Quadlet, where a container is a first-class unit with real dependency
+management, boot integration and auto-update. Default runtime on Fedora, RHEL and CentOS.
+
+Rule going forward: where a machine has Podman, that is the container runtime. It does not appear
+under Constraints as a limitation, and compose compatibility is not hedged. If a probe shows a
+feature works, the write-up says it works — not that it works despite something.

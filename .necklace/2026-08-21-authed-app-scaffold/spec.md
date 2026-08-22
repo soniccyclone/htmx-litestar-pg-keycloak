@@ -64,10 +64,13 @@ is worse than no auth layer, because it looks finished.
 
 ## Constraints
 
-- **Podman, rootless, no Docker.** The target machine has podman 5.7.0 and `podman-compose` 1.6.0 as
-  the compose provider; there is no docker binary and no docker socket. Anything depending on Compose
-  v2 Go behaviour, a docker socket, or privileged ports is unavailable. Verified working under this
-  provider: service ordering gated on health conditions, named volumes, and container healthchecks.
+- **Containers run under Podman, rootless.** Podman 5.7.0 with crun and netavark on cgroups v2,
+  the default runtime on this machine. Images are OCI, so anything built here runs anywhere that
+  runs containers. Everything this design needs is verified working: service ordering gated on
+  health conditions, named volumes, container healthchecks, and the compose file itself. The
+  compose provider is a free choice — Podman serves a Docker-compatible API socket and treats the
+  standard `docker-compose` binary as its preferred provider, with `podman-compose` as the
+  installed alternative — so the template must not depend on quirks of either one.
 - **Cold start is 22s; warm restart is 5.6s.** Measured, rootless, against an empty volume: about 6s
   of that is the identity server re-deriving its configuration on every dev-mode boot and about 5s is
   first-run schema creation. "One button press" must therefore mean one command that blocks until the
