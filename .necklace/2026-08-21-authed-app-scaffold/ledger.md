@@ -118,3 +118,130 @@ form can submit only changed fields; no read-modify-write cycle needed.
 
 API trap worth keeping: `postLogoutRedirectUris` is **not** a field on `ClientRepresentation`
 (400 "Unrecognized field"). It exists only as the attribute `post.logout.redirect.uris`.
+
+### The htmx / OIDC seam: three independent walls
+
+Probed against the live authorize endpoint. An htmx XHR that receives a 302 to Keycloak cannot
+produce a usable login, for three separate reasons, any one of which is sufficient:
+
+1. **No CORS.** Neither `GET` nor the `OPTIONS` preflight returns any `Access-Control-Allow-*`
+   header. Cross-origin XHR from the app origin cannot read the response at all. htmx fires a
+   network error, swaps nothing. The user clicks and *nothing happens*.
+2. **No framing.** `X-Frame-Options: SAMEORIGIN` and CSP `frame-ancestors 'self'`. The
+   "login in a modal iframe" fallback is independently dead.
+3. **Cookie flags.** Login cookies are `Secure; SameSite=None` over plain HTTP. This works only
+   because browsers treat `http://localhost` as a secure context. Binding the stack to a LAN IP
+   instead of localhost breaks login with no obvious cause. Keep the template on localhost.
+
+Token lifetimes make this the common case rather than an edge case: `expires_in: 300`,
+`refresh_expires_in: 1800`. Five minutes idle on an open tab, then one click.
+
+The escape hatch is `HX-Redirect` (litestar-htmx's `ClientRedirect`): a header telling htmx to do a
+top-level browser navigation. It works because it stops being a cross-origin fetch. Consequence for
+design: the unauthenticated response must *vary on whether the request came from htmx*, which means
+it belongs in one shared layer, not in each handler.
+
+### Role and audience claims are not where the obvious code looks
+
+Default realm, no mappers, alice holding `app-admin`:
+
+```
+access_token:  realm_access.roles = ['default-roles-appdev','offline_access','app-admin','uma_authorization']
+               aud = account      azp = webapp
+id_token:      realm_access.roles = None          <-- absent entirely
+               aud = webapp
+```
+
+Two traps in one. The ID token is what most examples decode for user info, and it has **no roles**.
+And the access token's audience is `account`, so validating `aud == webapp` on it **fails**.
+
+Fixed in the realm seed with two protocol mappers (`oidc-usermodel-realm-role-mapper` with
+`id.token.claim: true`, and `oidc-audience-mapper` for `webapp`). Re-probed after import:
+
+```
+access_token:  realm_access.roles = ['app-admin']   aud = webapp
+id_token:      realm_access.roles = ['app-admin']   aud = webapp
+```
+
+Non-admin bob, same flow: `['default-roles-appdev','offline_access','uma_authorization']` — no
+`app-admin`. The gate has something real to test.
+
+### Issuer pinning — solved, and worth understanding
+
+Same realm, two hostnames, before pinning:
+
+```
+via localhost:18080  ->  iss: http://localhost:18080/realms/appdev
+via keycloak:8080    ->  iss: http://keycloak:8080/realms/appdev
+```
+
+A token minted through the browser fails `iss` validation against discovery fetched internally.
+This is the classic containerized-Keycloak breakage.
+
+`KC_HOSTNAME=http://localhost:18080` plus `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true` decouples the two
+cleanly. Discovery fetched from *inside* the network then reports:
+
+```
+issuer:        http://localhost:18080/realms/appdev   <-- pinned, matches browser-minted tokens
+token_endpoint: http://keycloak:8080/realms/...       <-- still the reachable internal route
+```
+
+One stable issuer identity for validation; correct per-network routing for backchannel calls.
+Exactly what is needed, and it is a config decision rather than application code.
+
+### Bootstrap mechanics
+
+- **Named volume is mandatory.** Learned by losing the realm: recreating the containers wiped
+  Postgres because data sat in the container's ephemeral layer. Also the reason the spec names
+  "restart preserves" and "reset discards" as two distinct operator outcomes.
+- **Hand-authored realm seed beats an export.** A Keycloak full export is thousands of lines of
+  UUIDs and defaults and is unreadable in review. `repl/realm/appdev-realm.json` is ~90 lines and
+  says only what we mean: one realm, one role, one client with two mappers, two humans, one service
+  account with a scoped grant. Verified to import cleanly from cold.
+- **`--import-realm` is skipped once the realm exists.** Log, verbatim:
+  `Strategy: IGNORE_EXISTING` / `Realm 'appdev' already exists. Import skipped`. Directly verified:
+  added a user to the seed, restarted, user did not appear. The seed is a baseline, not a
+  declarative desired state. Do not build a workflow that assumes editing it takes effect.
+- **Timings.** Cold (empty volume, with import) **22.0s**. Warm (volume intact) **5.6s**. Import
+  adds nothing measurable.
+- **Healthcheck.** KC 26 minimal image has `bash` but no curl/wget/nc, so `/dev/tcp` is the only
+  probe available. Two failures on the way to a working one, both worth remembering:
+  bare `\n` in the request gets `HTTP/1.0 400` (HTTP wants CRLF); and nested escaped quotes
+  (`grep -q '"status": "UP"'`) get mangled through the YAML + CMD-SHELL layers and silently never
+  match. Exec form plus a quote-free pattern works: `["CMD","bash","-c", ... grep -q UP <&3]`.
+  Healthy in ~14s. **Note:** my first diagnosis of this blamed `/bin/sh` not being bash — that was
+  wrong, `/bin/sh` is a symlink to bash in this image. The cause was the quoting.
+
+### ORM constraint (user, mid-session)
+
+SQLAlchemy + Alembic are a given. **No navigation properties.** Following a foreign key is always
+explicit opt-in; the ORM is a typed DSL over literal rows, not an object graph. Rationale given:
+prevents N+1 from arising invisibly.
+
+Two ways to honour this and the spec deliberately does not choose between them (CUJ-level call):
+declare no `relationship()` at all and write explicit joins, or declare them with `lazy="raise"` so
+that any unplanned traversal raises instead of quietly issuing a query. The second keeps the typed
+navigation available at the call site while making the cost impossible to pay by accident, and it
+lines up with the standing "fail fast over fail silently" rule. Leaning that way, not deciding here.
+
+### Process notes
+
+- `pkill -f '<pattern>'` where the pattern appears in the invoking command line kills the invoking
+  shell. Did this twice (`sleep 1200`, then `podman-compose -f compose-probe`), losing a file write
+  the first time. Kill by recorded PID instead.
+- Probe stack torn down and verified clean: no containers, volumes, networks, or listening ports on
+  18080/19000/15432. Host memory back to 17 GiB used / 74 free, matching session start.
+
+### Rejected
+
+- **Mirroring users into Postgres.** No operation the admin console needs is unavailable over the
+  Admin REST API under a scoped service account, so a mirror buys nothing and costs a two-writer
+  sync problem. Settled by the CRUD probe rather than by preference.
+- **Linking to the Keycloak admin console instead of building an admin plane.** The user asked for a
+  user-management console in the app. Also the Keycloak console is a master-realm-shaped experience
+  and exposes far more than user management.
+- **An iframe/modal login.** Blocked by `X-Frame-Options` and CSP independently of CORS.
+- **Hand-rolling service ordering with entrypoint wait loops.** Unnecessary: podman-compose 1.6.0
+  honours `depends_on: condition: service_healthy`, measured with zero connection errors in the
+  Keycloak log.
+- **A full Keycloak realm export as the seed.** Unreadable in review; see above.
