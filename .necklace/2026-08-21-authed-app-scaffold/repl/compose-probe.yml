@@ -1,5 +1,5 @@
-# Probe stack: measures Keycloak cold-start against Postgres under rootless podman.
-# Not the template's compose file -- this exists to produce numbers.
+# Probe stack. Not the template's final compose -- this exists to produce numbers
+# and to verify the bootstrap mechanism (named volume + realm import + healthchecks).
 services:
   db:
     image: docker.io/library/postgres:17
@@ -10,6 +10,7 @@ services:
     ports: ["15432:5432"]
     volumes:
       - ./initdb:/docker-entrypoint-initdb.d:z
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U app -d app"]
       interval: 2s
@@ -18,7 +19,7 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.4
-    command: ["start-dev", "--health-enabled=true"]
+    command: ["start-dev", "--health-enabled=true", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: devpassword
@@ -26,7 +27,21 @@ services:
       KC_DB_URL: jdbc:postgresql://db:5432/keycloak
       KC_DB_USERNAME: app
       KC_DB_PASSWORD: devpassword
+      KC_HOSTNAME: http://localhost:18080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    volumes:
+      - ./realm:/opt/keycloak/data/import:z
     depends_on:
       db:
         condition: service_healthy
     ports: ["18080:8080", "19000:9000"]
+    healthcheck:
+      # KC 26 minimal image has no curl/wget; bash /dev/tcp is the portable probe.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 10s
+
+volumes:
+  pgdata:
