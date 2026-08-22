@@ -1,0 +1,32 @@
+# Probe stack: measures Keycloak cold-start against Postgres under rootless podman.
+# Not the template's compose file -- this exists to produce numbers.
+services:
+  db:
+    image: docker.io/library/postgres:17
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: devpassword
+      POSTGRES_DB: app
+    ports: ["15432:5432"]
+    volumes:
+      - ./initdb:/docker-entrypoint-initdb.d:z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: ["start-dev", "--health-enabled=true"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: devpassword
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: app
+      KC_DB_PASSWORD: devpassword
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["18080:8080", "19000:9000"]
