@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "htmx_litestar_pg_keycloak",
+  "project_id": "9391aada-785b-4198-be89-0a93866e5b46"
+}
