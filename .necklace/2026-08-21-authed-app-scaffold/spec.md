@@ -85,11 +85,20 @@ is worse than no auth layer, because it looks finished.
 - **The ORM is used as a typed description of literal rows, with no navigation properties.**
   Following a foreign key is always explicit opt-in, so that an N+1 query pattern cannot arise
   invisibly; an accidental implicit load must fail loudly rather than quietly issuing queries.
+- **The seeded baseline includes enough users to exercise search and paging**, not only the two
+  role-distinct accounts the admin gate needs. A user list with two rows cannot demonstrate the
+  paging and search outcomes named above, and the tests that close them need something to page.
 - **The realm seed is a seed, not a source of truth.** The import is skipped outright once the realm
   exists — observed directly in the server log as `Strategy: IGNORE_EXISTING` followed by
   `Realm 'appdev' already exists. Import skipped`, with an edited seed file having no effect on a
   running volume. Picking up a changed seed requires discarding state, which is why the operator
   outcomes above name two distinct commands.
+- **Session state lives in the application's own Postgres database, reached through the same ORM
+  layer as application data.** The database is already running and the ORM is already a dependency,
+  so this adds no infrastructure; it keeps refresh tokens on the server rather than in the browser;
+  and it means one backup, one reset, and one place to look. Litestar ships file, memory, redis and
+  valkey stores and no Postgres store, so the store itself is ours to write — a bounded piece of
+  work, and the only option that adds neither a container nor a browser-held credential.
 - **Secrets in the committed template are development-only and must be obviously so**, because a
   template is copied by definition and a plausible-looking secret will be copied with it.
 
@@ -121,12 +130,7 @@ when the stack can actually serve a login. Application state persists across res
 is a deliberate, separately-named act.
 
 **The app fails loudly.** Missing configuration or an unreachable dependency aborts startup rather
-than degrading into a site that serves pages but cannot authenticate.
-
-## Open questions
-
-| Question | Why it cannot be settled by reading or running |
-| --- | --- |
-| Should the server-side session live in a signed cookie, or in a store backed by the Postgres we already run? Litestar ships file, memory, redis and valkey stores but **no Postgres store**, so the database-backed option means writing one; the cookie option needs no new infrastructure but puts refresh tokens in the browser, and a redis container cuts against the minimal-stack goal. | The three options all work. Choosing between them is a risk-appetite and infrastructure-minimalism trade-off for a local dev template, not a fact about the system. |
-| Should the seeded baseline include a handful of throwaway users, or only the two role-distinct accounts needed to demonstrate the admin gate? | Depends on whether you want the user list to look realistic when exercising search and paging, which is a preference about the development experience. |
-| Should `make up` on an existing volume warn when the realm seed has changed since import, or stay silent? | A warning costs a startup check and some noise; silence costs an occasional confusing half-hour. Which is worse is a judgment about your own tolerance. |
+than degrading into a site that serves pages but cannot authenticate. The same rule covers the
+inert-seed trap: bringing the stack up against an existing volume whose realm seed has since
+changed says so, plainly, and names the command that would apply it. Silence there costs a
+confusing half-hour and the check costs a comparison at startup.

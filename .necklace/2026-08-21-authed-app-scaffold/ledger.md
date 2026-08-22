@@ -245,3 +245,31 @@ lines up with the standing "fail fast over fail silently" rule. Leaning that way
   honours `depends_on: condition: service_healthy`, measured with zero connection errors in the
   Keycloak log.
 - **A full Keycloak realm export as the seed.** Unreadable in review; see above.
+
+### Correction: three fake open questions, now decided
+
+All three "open questions" in the first draft of `spec.md` were answerable from constraints already
+on the table. Removed; the section is gone. What was wrong and what they resolve to:
+
+**Session storage.** Presented as a three-way trade-off between a signed cookie, a Postgres-backed
+store, and Redis. It was never three-way. SQLAlchemy and Alembic are a stated given, Postgres is
+already in the stack, and the two alternatives each violate something already decided: Redis adds a
+container to a stack whose whole point is minimalism, and the cookie puts refresh tokens in the
+browser. **Decision: session state lives in the app's own Postgres, through the same ORM layer as
+application data.** Litestar ships no Postgres store, so we write one — bounded work, and the only
+option that adds neither a container nor a browser-held credential.
+
+**Seeded users.** **Decision: seed enough users to exercise search and paging.** The actor-outcome
+table already promises search and paging in the admin plane; two rows cannot demonstrate either, and
+the tests that close those outcomes need something to page through. The outcomes decided this.
+
+**Seed-drift warning.** **Decision: warn.** The standing rule is fail fast over fail silently, and
+the inert-seed behaviour is a documented trap (`IGNORE_EXISTING`, import skipped) that costs a
+confusing half-hour when silent. Folded into the existing fail-loudly paragraph rather than added as
+a new idea.
+
+Root cause worth keeping: I generated optionality that the constraints had already collapsed, then
+asked for a decision on it. necklace-spec names this exact trap — "a well-worded question reads like
+progress, which is the trap. Check its shape, not how it feels." The shape test is whether the
+constraints already listed in the same document force an answer. For all three, they did. A question
+survives only if two answers remain defensible *after* every stated constraint is applied.
