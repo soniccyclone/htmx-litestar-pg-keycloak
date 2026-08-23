@@ -1,0 +1,79 @@
+name: authscaffold
+
+services:
+  db:
+    image: docker.io/library/postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devpassword}
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+    ports: ["15432:5432"]
+    volumes:
+      - ./deploy/initdb:/docker-entrypoint-initdb.d:z
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-app} -d ${POSTGRES_DB:-app}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: ["start-dev", "--health-enabled=true", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:-devpassword}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: ${POSTGRES_USER:-app}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-devpassword}
+      # Pins the issuer so a browser-minted token validates against discovery the app
+      # fetches over the internal network. Without this the issuer follows the request
+      # hostname and the two disagree.
+      KC_HOSTNAME: http://localhost:18080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    volumes:
+      - ./deploy/realm:/opt/keycloak/data/import:z
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["18080:8080", "19000:9000"]
+    healthcheck:
+      # The image carries bash but no curl/wget/nc, so /dev/tcp is the probe. Exec form
+      # and a quote-free pattern: nested quotes get mangled through YAML + CMD-SHELL.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && grep -q UP <&3"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 10s
+
+  app:
+    build:
+      context: .
+      dockerfile: containers/app/Dockerfile
+    environment:
+      APP_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-devpassword}@db:5432/${POSTGRES_DB:-app}
+      # Browser-facing issuer, and the internal route used to reach it.
+      APP_OIDC_ISSUER: http://localhost:18080/realms/appdev
+      APP_OIDC_INTERNAL_BASE: http://keycloak:8080/realms/appdev
+      APP_OIDC_CLIENT_ID: webapp
+      APP_OIDC_CLIENT_SECRET: dev-only-not-a-real-secret
+      APP_BASE_URL: http://localhost:8000
+      APP_ADMIN_ROLE: app-admin
+    volumes:
+      - ./src:/srv/src:z
+    depends_on:
+      db:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=2).status==200 else 1)"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+
+volumes:
+  pgdata:

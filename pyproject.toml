@@ -1,0 +1,32 @@
+[project]
+name = "app"
+version = "0.1.0"
+description = "Litestar + HTMX + Postgres + Keycloak scaffold with working auth from first boot"
+requires-python = ">=3.12"
+dependencies = [
+    "litestar[standard]>=2.24",
+    "litestar-htmx>=0.5",
+    "sqlalchemy>=2.0",
+    "alembic>=1.13",
+    "asyncpg>=0.29",
+    "pyjwt[crypto]>=2.8",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "anyio>=4"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+markers = [
+    "integration: drives the real compose stack; slow, needs podman",
+]
+filterwarnings = ["ignore::DeprecationWarning"]
