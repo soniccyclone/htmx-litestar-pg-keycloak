@@ -316,3 +316,58 @@ management, boot integration and auto-update. Default runtime on Fedora, RHEL an
 Rule going forward: where a machine has Podman, that is the container runtime. It does not appear
 under Constraints as a limitation, and compose compatibility is not hedged. If a probe shows a
 feature works, the write-up says it works — not that it works despite something.
+
+## Stage 2 — CUJ research
+
+Twelve actor-outcome pairs, not thirteen as I said when handing over stage 1. Miscount, no
+consequence; the table was always twelve.
+
+### The shared auth layer works, and the assertion is sharp
+
+`repl/htmx_auth_probe.py` builds a real Litestar app with one middleware and drives it through
+`create_test_client(request_class=HTMXRequest)`:
+
+```
+browser navigation, no session :  302   Location=/auth/login?next=%2Fdashboard   HX-Redirect=None
+htmx request,       no session :  200   Location=None                           HX-Redirect=/auth/login?next=%2Fdashboard
+authenticated                  :  200   body='<p>hello</p>'
+```
+
+One layer, behaviour varying on the `HX-Request` header. The spec's central approach claim is
+therefore demonstrated rather than asserted.
+
+`ClientRedirect`'s source explains why the assertion is worth writing exactly this way:
+
+```python
+def __init__(self, redirect_to: str) -> None:
+    """Set status code to 200 (required by HTMX), and pass redirect url."""
+    super().__init__(content=None, headers=get_headers(...redirect=redirect_to))
+    del self.headers["Location"]
+```
+
+Status **200**, `HX-Redirect` set, `Location` **deleted**. htmx ignores a 302 body-swap into a
+fragment and requires the 200 + header form to perform a top-level navigation. So the test asserts
+all three facts — status is 200, `HX-Redirect` is present, `Location` is absent — because a naive
+implementation returns 302 + `Location` and produces exactly the silent dead click.
+
+### A Postgres session store is a six-method contract
+
+`litestar.stores.base.Store` abstract methods, so the scope of "we write one" is known and small:
+
+```
+get(key, renew_for=None) -> bytes | None
+set(key, value, expires_in=None) -> None
+delete(key) -> None
+delete_all() -> None
+exists(key) -> bool
+expires_in(key) -> int | None
+```
+
+Renewal-on-read (`renew_for`) and TTL introspection (`expires_in`) are part of the contract, so the
+store's tests need an expiry case, not only round-trip.
+
+### Test harness and naming
+
+Greenfield: no existing tests, so no convention to match. Adopting pytest defaults — `tests/test_*.py`,
+snake_case function names stating condition and expectation. Integration tests drive the real stack;
+`create_test_client` covers the app-only cases.
