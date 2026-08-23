@@ -103,3 +103,41 @@ def admin_api(method: str, path: str, token: str | None = None, **kw) -> httpx.R
     with httpx.Client(timeout=20.0) as c:
         return c.request(method, f"http://localhost:{KC_PORT}/admin/realms/appdev{path}",
                          headers={"Authorization": f"Bearer {token}"}, **kw)
+
+
+APP = f"http://localhost:{APP_PORT}"
+
+
+def browser_login(username: str, password: str = "devpassword",
+                  start: str = "/dashboard") -> httpx.Client:
+    """Sign in the way a browser does, through the app's own routes.
+
+    Returns a client carrying the app's session cookie. Keycloak's cookies are
+    Secure/SameSite=None and Python's cookiejar will not send them over plain HTTP, so
+    they are forwarded by hand at the one step that needs them.
+    """
+    c = httpx.Client(follow_redirects=False, timeout=25.0)
+
+    r = c.get(f"{APP}{start}")
+    assert r.status_code == 302, f"expected a redirect to login, got {r.status_code}"
+
+    r = c.get(f"{APP}{r.headers['location']}")
+    assert r.status_code == 302, f"login route did not redirect: {r.status_code}"
+
+    kc_url = r.headers["location"]
+    page = c.get(kc_url)
+    page.raise_for_status()
+    action = (re.search(r'<form[^>]*id="kc-form-login"[^>]*action="([^"]+)"', page.text)
+              or re.search(r'action="([^"]+)"', page.text))
+    form_url = action.group(1).replace("&amp;", "&")
+    cookie_header = "; ".join(f"{k}={v}" for k, v in c.cookies.items())
+
+    posted = c.post(form_url, data={"username": username, "password": password},
+                    headers={"Cookie": cookie_header})
+    assert "code=" in posted.headers.get("location", ""), (
+        f"provider did not issue a code (status {posted.status_code})")
+
+    cb = c.get(posted.headers["location"])
+    assert cb.status_code == 302, f"callback failed ({cb.status_code}): {cb.text[:200]}"
+    assert c.cookies.get("app_session"), "no app session cookie was set"
+    return c

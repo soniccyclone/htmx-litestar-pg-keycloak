@@ -1,0 +1,10 @@
+{% extends "base.html.j2" %}
+{% block content %}
+  <div id="greeting">{% include "_greeting.html.j2" %}</div>
+  <p>
+    <button hx-get="/fragments/greeting" hx-target="#greeting" hx-swap="innerHTML">
+      Refresh greeting
+    </button>
+    <span class="muted">— an htmx request; still works after the access token expires.</span>
+  </p>
+{% endblock %}

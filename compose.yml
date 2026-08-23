@@ -62,6 +62,8 @@ services:
       APP_ADMIN_ROLE: app-admin
     volumes:
       - ./src:/srv/src:z
+      - ./migrations:/srv/migrations:z
+      - ./alembic.ini:/srv/alembic.ini:z
     depends_on:
       db:
         condition: service_healthy

@@ -1,0 +1,22 @@
+{% extends "base.html.j2" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+  <h1>Users</h1>
+  <p class="muted">Backed by the identity provider. Nothing about a user is stored locally.</p>
+
+  <form hx-post="/admin/users" hx-target="#users" style="margin-bottom:1rem">
+    <input name="username" placeholder="username" required>
+    <input name="email" placeholder="email" type="email">
+    <input name="first_name" placeholder="first name">
+    <input name="last_name" placeholder="last name">
+    <input name="password" placeholder="password" type="password">
+    <button type="submit">Create user</button>
+  </form>
+
+  <input type="search" name="q" placeholder="Search users"
+         hx-get="/admin/users/table" hx-target="#users"
+         hx-trigger="input changed delay:250ms, search"
+         style="width:100%; margin-bottom:1rem">
+
+  <div id="users">{% include "_users_table.html.j2" %}</div>
+{% endblock %}

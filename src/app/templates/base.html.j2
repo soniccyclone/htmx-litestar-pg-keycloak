@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Scaffold{% endblock %}</title>
+  <script src="/static/htmx.min.js"></script>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font: 16px/1.5 system-ui, sans-serif; margin: 0 auto; max-width: 60rem; padding: 2rem 1rem; }
+    nav { display: flex; gap: 1rem; align-items: baseline; border-bottom: 1px solid #8884; padding-bottom: .75rem; margin-bottom: 1.5rem; }
+    nav .spacer { flex: 1; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #8883; }
+    input, select, button { font: inherit; padding: .35rem .5rem; }
+    .muted { opacity: .7; }
+    .row-actions { display: flex; gap: .35rem; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="/">Home</a>
+    {% if is_admin %}<a href="/admin/users">Users</a>{% endif %}
+    <span class="spacer"></span>
+    <span class="muted">{{ username }}</span>
+    <a href="/auth/logout">Sign out</a>
+  </nav>
+  {% block content %}{% endblock %}
+</body>
+</html>

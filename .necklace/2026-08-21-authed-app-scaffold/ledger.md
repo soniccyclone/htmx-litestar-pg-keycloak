@@ -399,3 +399,58 @@ Second, smaller: the login page carries more than one `action=`, so the helper n
 
 Two accounts cannot demonstrate paging, which the CUJ requires. The seed now carries alice (admin),
 bob (plain) and fourteen more, plus the service account.
+
+### CUJ-03: the two regression tests are not vacuous, and here is the proof
+
+Both the issuer and audience tests passed the moment they were written, because CUJ-01
+and CUJ-02 had already put the fixes in place. A test that passes on creation is testing
+nothing until shown otherwise, so both fixes were removed and the stack rebuilt:
+
+```
+FAILED test_issuer_is_pinned_across_browser_and_internal_hostnames
+FAILED test_access_token_audience_is_the_app_client_not_account
+2 failed, 4 deselected
+```
+
+Restored, both pass again. They are genuine regression guards.
+
+One nuance the break revealed: with the audience mapper removed the access token has **no
+`aud` claim at all**, rather than `aud: account` as measured in stage 1. The difference is
+the default `account` roles, which the hand-authored seed does not grant and a
+console-created realm does. The assertion now handles both shapes rather than dying with
+a `KeyError`.
+
+### CUJ-03: migrations cannot run inside application startup
+
+`create_app()` called `alembic upgrade head`, and Alembic's `env.py` drives its own loop
+via `asyncio.run()`. Under Litestar the loop is already running:
+
+```
+RuntimeError: asyncio.run() cannot be called from a running event loop
+```
+
+Rather than work around it — a sync driver purely for migrations, or nest_asyncio — the
+migration step moved to a container entrypoint that runs before the server process
+starts. Separate process, no loop conflict, and a failed migration stops the container
+instead of leaving a server running against the wrong schema. The image also had to carry
+`migrations/` and `alembic.ini`, which it did not; a stale image was serving old routes
+and masking the problem.
+
+### CUJ-03: asyncpg binds connections to the loop that opened them
+
+The refresh test called `asyncio.run()` three times against a cached module-level engine
+and died with `Event loop is closed` during teardown. Fixed by making it one async test
+in one loop, plus a `fresh_db` fixture that resets and disposes the engine around tests
+that touch the database directly.
+
+### Deviation from the CUJ document: a typed session table, not Litestar's `Store`
+
+Stage 2 recorded the six-method `Store` contract as the shape of "we write a Postgres
+store". The implementation does not use it. `Store` is byte-oriented (`get -> bytes`),
+and session state here is structured: subject, username, roles, three tokens, and an
+expiry that wants to be a real timestamp column. Forcing that through an opaque blob
+would have made the expiry unqueryable and the refresh logic harder to read for no gain.
+
+`app_session` is therefore a typed table with an Alembic migration. Litestar's session
+middleware is not used at all; the auth layer reads the cookie itself. Recorded here
+because the CUJ document implied otherwise.

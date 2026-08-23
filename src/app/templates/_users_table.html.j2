@@ -1,0 +1,43 @@
+<table>
+  <thead>
+    <tr><th>Username</th><th>Name</th><th>Email</th><th>Status</th><th>Admin</th><th>Actions</th></tr>
+  </thead>
+  <tbody>
+  {% for u in users %}
+    <tr>
+      <td>{{ u.username }}</td>
+      <td>{{ u.firstName | default("") }} {{ u.lastName | default("") }}</td>
+      <td>{{ u.email | default("") }}</td>
+      <td>{% if u.enabled %}enabled{% else %}<span class="muted">disabled</span>{% endif %}</td>
+      <td>{% if u.is_admin %}yes{% else %}<span class="muted">no</span>{% endif %}</td>
+      <td class="row-actions">
+        {% if u.enabled %}
+          <button hx-post="/admin/users/{{ u.id }}/enabled/off" hx-target="#users">Disable</button>
+        {% else %}
+          <button hx-post="/admin/users/{{ u.id }}/enabled/on" hx-target="#users">Enable</button>
+        {% endif %}
+        {% if u.is_admin %}
+          <button hx-post="/admin/users/{{ u.id }}/role/revoke" hx-target="#users">Revoke admin</button>
+        {% else %}
+          <button hx-post="/admin/users/{{ u.id }}/role/grant" hx-target="#users">Make admin</button>
+        {% endif %}
+        <button hx-post="/admin/users/{{ u.id }}/reset-password" hx-target="#users">Reset password</button>
+        <button hx-post="/admin/users/{{ u.id }}/logout" hx-target="#users">Sign out</button>
+        <button hx-post="/admin/users/{{ u.id }}/delete" hx-target="#users"
+                hx-confirm="Delete {{ u.username }}?">Delete</button>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="muted">No users match.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="muted">
+  {{ total }} user(s){% if query %} matching "{{ query }}"{% endif %} — page {{ page + 1 }}
+  {% if page > 0 %}
+    <button hx-get="/admin/users/table?q={{ query }}&page={{ page - 1 }}" hx-target="#users">Previous</button>
+  {% endif %}
+  {% if has_next %}
+    <button hx-get="/admin/users/table?q={{ query }}&page={{ page + 1 }}" hx-target="#users">Next</button>
+  {% endif %}
+</p>
