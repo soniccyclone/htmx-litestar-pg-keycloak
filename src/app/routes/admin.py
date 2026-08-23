@@ -126,7 +126,7 @@ class AdminController(Controller):
             kc.revoke_realm_role(user_id, role_name)
         return _table(request)
 
-    @post("/users/{user_id:str}/logout", sync_to_thread=True)
+    @post("/users/{user_id:str}/logout")
     async def force_logout(self, request: Request, user_id: str) -> Template:
         kc = _kc(request)
         kc.logout_user(user_id)
@@ -135,7 +135,7 @@ class AdminController(Controller):
         await sessions.delete_sessions_for_subject(user_id)
         return _table(request)
 
-    @post("/users/{user_id:str}/delete", sync_to_thread=True)
+    @post("/users/{user_id:str}/delete")
     async def remove(self, request: Request, user_id: str) -> Template:
         _kc(request).delete_user(user_id)
         await sessions.delete_sessions_for_subject(user_id)

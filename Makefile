@@ -19,8 +19,10 @@ build: ## Build the app image
 	$(COMPOSE) build app
 
 up: ## Start the stack and wait until it can actually serve a login
+	@./scripts/seed-drift.sh check
 	@$(COMPOSE) up -d --build
 	@$(MAKE) --no-print-directory wait
+	@./scripts/seed-drift.sh record
 	@echo ""
 	@echo "  app       http://localhost:8000"
 	@echo "  keycloak  http://localhost:18080  (admin/devpassword)"
@@ -44,6 +46,7 @@ down: ## Stop the stack, keeping data
 
 reset: ## Stop the stack and discard all data, returning to the seeded baseline
 	@$(COMPOSE) down -v --remove-orphans
+	@./scripts/seed-drift.sh forget
 	@echo "[reset] volumes discarded; next `make up` re-imports the realm seed"
 
 restart: ## Restart without discarding data

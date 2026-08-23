@@ -454,3 +454,61 @@ would have made the expiry unqueryable and the refresh logic harder to read for 
 `app_session` is therefore a typed table with an Alembic migration. Litestar's session
 middleware is not used at all; the auth layer reads the cookie itself. Recorded here
 because the CUJ document implied otherwise.
+
+### Process deviation: tests written after code for CUJ-04..10
+
+CUJ-01, CUJ-02 and CUJ-03 followed the intended order — tests first, watched red, then
+implemented. CUJ-04 through CUJ-07 did not: implementing CUJ-03's shared layer required
+building the sign-in routes, the greeting page and the htmx fragment, so by the time
+their tests were written the code already existed and they passed on the first run. The
+same happened for CUJ-08 and CUJ-10, whose controller was written while a stack rebuild
+was in flight.
+
+Recorded rather than glossed, because "passed first time" is exactly what an untested
+test looks like. Every test that passed on creation was therefore checked by breaking the
+thing it claims to protect:
+
+| Broken | Result |
+| --- | --- |
+| audience mapper and `KC_HOSTNAME` removed | both CUJ-03 regressions fail |
+| htmx branch of the unauthenticated response removed | 2 CUJ-06 tests fail |
+| `require_admin` gate disabled | 12 of 15 CUJ-10 tests fail |
+
+CUJ-09 needed no such check: it found a real bug on first run (below).
+
+The honest lesson is that CUJ-03 was too large a slice. It was named the keystone in
+stage 2, and being the keystone is exactly why implementing it dragged four other slices'
+code along with it. A finer cut — the guard and token validation separately from the
+routes that use them — would have kept the order intact.
+
+### CUJ-09: decorated controller methods are not callable as methods
+
+The admin mutations each ended with `return self.users_table(request)`, reusing the
+sibling handler to re-render the table. Every mutation returned **500** while the
+underlying Keycloak calls logged `201 Created` — the provider was doing its job and the
+handler was failing afterwards.
+
+Litestar turns a decorated controller method into a route-handler object, so
+`self.users_table(...)` is not an ordinary method call. Fixed by extracting a plain
+`_table(request, query, page)` function that both the route and every mutation call.
+Found by the tests, not by reading.
+
+### CUJ-12: two design problems the tests exposed
+
+1. **`app = create_app()` at module scope.** Importing anything from `app.main` built the
+   whole application, so a test that wanted one helper paid for full construction and
+   died with `SystemExit` when configuration was absent. Now `app_factory()`, which the
+   Litestar CLI accepts directly.
+2. **`sync_to_thread=True` on two async handlers**, which does nothing and warns. Removed.
+
+Also: `state` is a reserved handler kwarg in Litestar. A path parameter named `state`
+(`/users/{user_id}/enabled/{state}`) is rejected at startup with
+`ImproperlyConfiguredException`. Split into `/enable` and `/disable`, which reads better.
+
+### Seed-drift warning: how it is implemented
+
+`scripts/seed-drift.sh` hashes `deploy/realm/*.json` and records it under `.stack-state/`
+after a successful `make up`; a later `make up` compares and warns, naming `make reset`.
+`make reset` forgets the hash. Host-side state rather than anything in the volume, which
+keeps it simple and transparent; the worst failure mode is a spurious warning after
+someone deletes the file.

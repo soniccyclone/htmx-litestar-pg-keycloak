@@ -80,11 +80,15 @@ def create_app() -> Litestar:
     )
 
 
-def _build() -> Litestar:
+def app_factory() -> Litestar:
+    """Entry point for the Litestar CLI.
+
+    Deliberately a factory rather than a module-level `app = create_app()`: building the
+    application at import time gives the module a side effect, so anything that imports
+    it -- a test, a script, `alembic` -- pays for full construction and dies with
+    SystemExit when configuration is absent.
+    """
     try:
         return create_app()
     except ConfigError as exc:
         raise SystemExit(f"[fatal] {exc}") from exc
-
-
-app = _build()
