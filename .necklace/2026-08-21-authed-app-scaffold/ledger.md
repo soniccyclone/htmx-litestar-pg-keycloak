@@ -555,3 +555,37 @@ asked for — is replaced by two tests that assert something true and worth prot
   cheap.
 
 The README's "warm restart is about 6" was wrong and is corrected to the measured numbers.
+
+## Stage 3 complete
+
+Full suite: **63 passed in 2:40**, driving the real stack throughout — signing in through
+Keycloak, exercising the Admin REST API, restarting containers, and cold-resetting the
+volume. The CUJ document named 49 tests; the extra 14 are parametrisation (one per admin
+action) and control tests added where a negative assertion needed a positive twin.
+
+Twelve CUJ beads closed. One follow-up left open: `htmx-litestar-pg-keycloak-gdq`, a
+provider refusal surfacing as a bare 500 in the admin plane, out of scope for CUJ-09.
+
+Stack torn down and verified: no containers, no networks, nothing listening on 8000,
+18080, 19000 or 15432. The named volume is deliberately kept — `down` preserves data and
+`reset` discards it, which is the operator distinction CUJ-11 exists to protect.
+
+### What the build changed about the plan
+
+Four things the spec and CUJ document did not anticipate, all recorded above in detail:
+
+- migrations cannot run inside application startup (Alembic drives its own event loop);
+- a typed session table replaced the `Store` contract stage 2 had assumed;
+- `podman compose start` ignores `depends_on` health gating while `up` honours it, and
+  `up` after `stop` recreates rather than reuses — so there is no cheap full-stack
+  restart, and the dev loop restarts the app alone;
+- stage 1's 5.6s warm-restart figure did not survive the real three-service stack, and
+  the timing test built on it was replaced with tests of behaviour rather than speed.
+
+### Honest note on ordering
+
+CUJ-01, 02 and 03 were test-first. CUJ-04 through 10 were not, because implementing the
+keystone dragged their code along with it. Every test that passed on creation was
+therefore verified by breaking what it protects; the three break-and-restore cycles are
+recorded above. The structural lesson — CUJ-03 was too coarse a slice — is the thing worth
+carrying into the next run of this pipeline.
