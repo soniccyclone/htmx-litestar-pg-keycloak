@@ -30,7 +30,7 @@ stack; the rest use Litestar's `create_test_client`.
 
 **Done when:** the tests above pass. All must be red when created.
 
-**Beads:**
+**Beads:** `htmx-litestar-pg-keycloak-y3p`
 
 ---
 
@@ -57,7 +57,7 @@ stack; the rest use Litestar's `create_test_client`.
 
 **Depends on:** CUJ-01
 
-**Beads:**
+**Beads:** `htmx-litestar-pg-keycloak-ksc`
 
 ---
 
@@ -88,7 +88,7 @@ the two token-validation regressions.
 
 **Depends on:** CUJ-02
 
-**Beads:**
+**Beads:** `htmx-litestar-pg-keycloak-18e`
 
 ---
 
@@ -116,7 +116,7 @@ the two token-validation regressions.
 
 **Depends on:** CUJ-03
 
-**Beads:**
+**Beads:** `htmx-litestar-pg-keycloak-jbh`
 
 ---
 
@@ -139,7 +139,7 @@ the two token-validation regressions.
 
 **Depends on:** CUJ-04
 
-**Beads:**
+**Beads:** `htmx-litestar-pg-keycloak-ki6`
 
 ---
 
@@ -171,7 +171,7 @@ browser silently cannot follow cross-origin, so the user clicks and nothing at a
 
 **Depends on:** CUJ-04
 
-**Beads:**
+**Beads:** `htmx-litestar-pg-keycloak-b4g`
 
 ---
 
@@ -196,7 +196,7 @@ browser silently cannot follow cross-origin, so the user clicks and nothing at a
 
 **Depends on:** CUJ-04
 
-**Beads:**
+**Beads:** `htmx-litestar-pg-keycloak-tpb`
 
 ---
 
@@ -223,7 +223,7 @@ browser silently cannot follow cross-origin, so the user clicks and nothing at a
 
 **Depends on:** CUJ-03
 
-**Beads:**
+**Beads:** `htmx-litestar-pg-keycloak-y23`
 
 ---
 
@@ -254,7 +254,7 @@ browser silently cannot follow cross-origin, so the user clicks and nothing at a
 
 **Depends on:** CUJ-08
 
-**Beads:**
+**Beads:** `htmx-litestar-pg-keycloak-maw`
 
 ---
 
@@ -280,7 +280,7 @@ browser silently cannot follow cross-origin, so the user clicks and nothing at a
 
 **Depends on:** CUJ-08
 
-**Beads:**
+**Beads:** `htmx-litestar-pg-keycloak-9or`
 
 ---
 
@@ -307,7 +307,7 @@ browser silently cannot follow cross-origin, so the user clicks and nothing at a
 
 **Depends on:** CUJ-09
 
-**Beads:**
+**Beads:** `htmx-litestar-pg-keycloak-6gg`
 
 ---
 
@@ -333,7 +333,7 @@ browser silently cannot follow cross-origin, so the user clicks and nothing at a
 
 **Depends on:** CUJ-01
 
-**Beads:**
+**Beads:** `htmx-litestar-pg-keycloak-6uc`
 
 ---
 
