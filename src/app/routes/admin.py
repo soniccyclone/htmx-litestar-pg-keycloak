@@ -33,6 +33,18 @@ def _ctx(request: Request, **extra: Any) -> dict[str, Any]:
     return {"username": s.get("username", ""), "is_admin": True, **extra}
 
 
+def _table(request: Request, query: str = "", page: int = 0) -> Template:
+    """Render the table fragment.
+
+    A plain function, not a call to the route handler: Litestar turns a decorated
+    controller method into a route-handler object, so `self.users_table(...)` is not an
+    ordinary method call and raises at runtime.
+    """
+    kc = _kc(request)
+    role = request.app.state.settings.admin_role
+    return Template("_users_table.html.j2", context=_ctx(request, **_rows(kc, role, query, page)))
+
+
 def _rows(kc: KeycloakAdmin, admin_role: str, query: str, page: int) -> dict[str, Any]:
     first = page * PAGE_SIZE
     users = kc.list_users(first=first, max_results=PAGE_SIZE, search=query or None)
@@ -57,10 +69,7 @@ class AdminController(Controller):
     @get("/users/table", sync_to_thread=True)
     def users_table(self, request: Request, q: str = "", page: int = 0) -> Template:
         """htmx target: the table alone, so search and paging swap without a reload."""
-        kc = _kc(request)
-        role = request.app.state.settings.admin_role
-        return Template("_users_table.html.j2",
-                        context=_ctx(request, **_rows(kc, role, q, page)))
+        return _table(request, query=q, page=page)
 
     @post("/users", sync_to_thread=True)
     def create(self, request: Request,
@@ -71,7 +80,7 @@ class AdminController(Controller):
                        first_name=data.get("first_name", "").strip(),
                        last_name=data.get("last_name", "").strip(),
                        password=data.get("password") or None)
-        return self.users_table(request, q="", page=0)
+        return _table(request)
 
     @post("/users/{user_id:str}/edit", sync_to_thread=True)
     def edit(self, request: Request, user_id: str,
@@ -84,19 +93,19 @@ class AdminController(Controller):
             ("email", data.get("email")),
         ) if v is not None}
         _kc(request).update_user(user_id, changes)
-        return self.users_table(request, q=data.get("q", ""), page=int(data.get("page", 0)))
+        return _table(request, query=data.get("q", ""), page=int(data.get("page", 0) or 0))
 
     # Note: the path parameter here must not be called `state` -- Litestar reserves that
     # kwarg name for application state and rejects the handler at startup.
     @post("/users/{user_id:str}/enable", sync_to_thread=True)
     def enable(self, request: Request, user_id: str) -> Template:
         _kc(request).set_enabled(user_id, True)
-        return self.users_table(request)
+        return _table(request)
 
     @post("/users/{user_id:str}/disable", sync_to_thread=True)
     def disable(self, request: Request, user_id: str) -> Template:
         _kc(request).set_enabled(user_id, False)
-        return self.users_table(request)
+        return _table(request)
 
     @post("/users/{user_id:str}/reset-password", sync_to_thread=True)
     def reset_password(self, request: Request, user_id: str,
@@ -105,7 +114,7 @@ class AdminController(Controller):
                        ) -> Template:
         _kc(request).reset_password(user_id, data.get("password") or "changeme123",
                                     temporary=True)
-        return self.users_table(request)
+        return _table(request)
 
     @post("/users/{user_id:str}/role/{action:str}", sync_to_thread=True)
     def role(self, request: Request, user_id: str, action: str) -> Template:
@@ -115,7 +124,7 @@ class AdminController(Controller):
             kc.grant_realm_role(user_id, role_name)
         else:
             kc.revoke_realm_role(user_id, role_name)
-        return self.users_table(request)
+        return _table(request)
 
     @post("/users/{user_id:str}/logout", sync_to_thread=True)
     async def force_logout(self, request: Request, user_id: str) -> Template:
@@ -124,10 +133,10 @@ class AdminController(Controller):
         # The provider's session is gone; drop ours too, or the user keeps browsing on a
         # local session whose refresh will merely fail later.
         await sessions.delete_sessions_for_subject(user_id)
-        return self.users_table(request)
+        return _table(request)
 
     @post("/users/{user_id:str}/delete", sync_to_thread=True)
     async def remove(self, request: Request, user_id: str) -> Template:
         _kc(request).delete_user(user_id)
         await sessions.delete_sessions_for_subject(user_id)
-        return self.users_table(request)
+        return _table(request)
