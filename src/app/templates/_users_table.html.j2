@@ -12,9 +12,9 @@
       <td>{% if u.is_admin %}yes{% else %}<span class="muted">no</span>{% endif %}</td>
       <td class="row-actions">
         {% if u.enabled %}
-          <button hx-post="/admin/users/{{ u.id }}/enabled/off" hx-target="#users">Disable</button>
+          <button hx-post="/admin/users/{{ u.id }}/disable" hx-target="#users">Disable</button>
         {% else %}
-          <button hx-post="/admin/users/{{ u.id }}/enabled/on" hx-target="#users">Enable</button>
+          <button hx-post="/admin/users/{{ u.id }}/enable" hx-target="#users">Enable</button>
         {% endif %}
         {% if u.is_admin %}
           <button hx-post="/admin/users/{{ u.id }}/role/revoke" hx-target="#users">Revoke admin</button>

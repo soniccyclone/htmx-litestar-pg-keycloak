@@ -86,9 +86,16 @@ class AdminController(Controller):
         _kc(request).update_user(user_id, changes)
         return self.users_table(request, q=data.get("q", ""), page=int(data.get("page", 0)))
 
-    @post("/users/{user_id:str}/enabled/{state:str}", sync_to_thread=True)
-    def set_enabled(self, request: Request, user_id: str, state: str) -> Template:
-        _kc(request).set_enabled(user_id, state == "on")
+    # Note: the path parameter here must not be called `state` -- Litestar reserves that
+    # kwarg name for application state and rejects the handler at startup.
+    @post("/users/{user_id:str}/enable", sync_to_thread=True)
+    def enable(self, request: Request, user_id: str) -> Template:
+        _kc(request).set_enabled(user_id, True)
+        return self.users_table(request)
+
+    @post("/users/{user_id:str}/disable", sync_to_thread=True)
+    def disable(self, request: Request, user_id: str) -> Template:
+        _kc(request).set_enabled(user_id, False)
         return self.users_table(request)
 
     @post("/users/{user_id:str}/reset-password", sync_to_thread=True)
