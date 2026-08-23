@@ -254,7 +254,7 @@ browser silently cannot follow cross-origin, so the user clicks and nothing at a
 
 **Depends on:** CUJ-08
 
-**Beads:** `htmx-litestar-pg-keycloak-maw`
+**Beads:** `htmx-litestar-pg-keycloak-maw`, `htmx-litestar-pg-keycloak-gdq` (follow-up: provider refusals surface as a bare 500)
 
 ---
 
