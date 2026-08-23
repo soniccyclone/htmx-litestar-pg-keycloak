@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from oidc import APP, admin_api, browser_login
-from stackctl import DISCOVERY, ROOT, http_status, make
+from stackctl import DISCOVERY, ROOT, container_log, http_status, make
 
 pytestmark = pytest.mark.integration
 
@@ -30,15 +30,40 @@ def test_restart_preserves_users_created_through_the_admin_area(stack):
     admin_api("DELETE", f"/users/{found[0]['id']}")
 
 
-def test_warm_restart_is_materially_faster_than_a_cold_one(stack):
-    """Cold start is ~22s (schema creation plus configuration); warm should be a fraction
-    of that. If a warm restart is as slow as a cold one, the volume is not being reused."""
-    make("down")
-    t0 = time.monotonic()
-    assert make("up").returncode == 0
-    warm = time.monotonic() - t0
+def test_a_signed_in_session_survives_an_app_restart(stack):
+    """Sessions live in Postgres, not in the app process. Restarting the app must not
+    sign anybody out -- which is the whole reason for keeping them server-side in the
+    database rather than in memory."""
+    c = browser_login("alice", start="/dashboard")
+    assert c.get(f"{APP}/dashboard", follow_redirects=False).status_code == 200
+
+    assert make("restart").returncode == 0
+
+    after = c.get(f"{APP}/dashboard", follow_redirects=False)
+    assert after.status_code == 200, \
+        f"the session did not survive an app restart ({after.status_code})"
+    c.close()
+
+
+def test_restarting_the_app_leaves_the_provider_and_database_running(stack):
+    """The dev loop touches the app only. If it recycled Keycloak too, every edit would
+    cost the better part of ten seconds of JVM start."""
+    before = {s: container_log(s)[:200] for s in ("db", "keycloak")}
+    assert make("restart").returncode == 0
+    for svc in ("db", "keycloak"):
+        assert container_log(svc)[:200] == before[svc], f"{svc} was restarted unnecessarily"
     assert http_status(DISCOVERY) == 200
-    assert warm < 20, f"warm restart took {warm:.1f}s; the volume is probably not being reused"
+
+
+def test_restart_does_not_race_the_provider(stack):
+    """`compose start` launches every service at once and ignores depends_on health
+    conditions, so an app started that way reaches an unstarted Keycloak and aborts.
+    Whatever restart does, the app must come back able to reach the provider."""
+    assert make("restart").returncode == 0
+    tail = container_log("app").lower()[-4000:]
+    assert "cannot reach the identity provider" not in tail, \
+        "the app came back unable to reach the provider"
+    assert http_status("http://localhost:8000/healthz") == 200
 
 
 def test_editing_the_seed_has_no_effect_without_a_reset(stack):

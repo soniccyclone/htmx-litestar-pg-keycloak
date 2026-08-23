@@ -15,12 +15,13 @@ setup: ## Create the local venv and install the project with dev extras
 	$(VENV)/bin/pip install -q -e '.[dev]'
 	@echo "[setup] done"
 
-build: ## Build the app image
+build: ## Rebuild the app image (only needed when pyproject or the Dockerfile change --
+       ## source is bind-mounted and the server reloads on its own)
 	$(COMPOSE) build app
 
 up: ## Start the stack and wait until it can actually serve a login
 	@./scripts/seed-drift.sh check
-	@$(COMPOSE) up -d --build
+	@$(COMPOSE) up -d
 	@$(MAKE) --no-print-directory wait
 	@./scripts/seed-drift.sh record
 	@echo ""
@@ -49,9 +50,8 @@ reset: ## Stop the stack and discard all data, returning to the seeded baseline
 	@./scripts/seed-drift.sh forget
 	@echo "[reset] volumes discarded; next `make up` re-imports the realm seed"
 
-restart: ## Restart without discarding data
-	@$(MAKE) --no-print-directory down
-	@$(MAKE) --no-print-directory up
+restart: ## Restart the app alone (editing Python needs no restart -- it reloads)
+	@./scripts/restart.sh
 
 logs: ## Follow logs from every service
 	@$(COMPOSE) logs -f

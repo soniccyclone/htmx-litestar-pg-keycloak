@@ -5,9 +5,10 @@ Template repo to kickstart the way I want to write local python web apps: litest
 ## Run it
 
 ```sh
-make up      # builds, starts, and waits until a login is actually servable
-make down    # stop, keep data
-make reset   # stop and discard all data, back to the seeded baseline
+make up       # start, and wait until a login is actually servable
+make restart  # restart the app alone -- the dev loop
+make down     # stop, keep data
+make reset    # stop and discard all data, back to the seeded baseline
 ```
 
 Then open http://localhost:8000 and sign in.
@@ -20,8 +21,16 @@ Then open http://localhost:8000 and sign in.
 Fourteen more seeded users exist so search and paging have something to work with.
 Keycloak's own console is at http://localhost:18080 (`admin` / `devpassword`).
 
-`make up` blocks until every service reports healthy. Cold start is about 22 seconds
-(Keycloak builds its schema on first boot); a warm restart is about 6.
+`make up` blocks until every service reports healthy, rather than returning the moment
+compose does. Measured on a 32-core machine: a cold `make up` takes about 25 seconds and
+a second one about the same, because `make down` removes the containers and Keycloak
+re-derives its configuration on every start. Most of that is the JVM, and it is not worth
+optimising.
+
+You rarely pay it. `src/` is bind-mounted and the server reloads itself, so editing Python
+costs nothing. `make restart` recycles the app container alone in about 9 seconds, leaving
+Postgres and Keycloak up; use it after a dependency or environment change. Your session
+survives it, because sessions live in Postgres rather than in the app process.
 
 ## What you get
 

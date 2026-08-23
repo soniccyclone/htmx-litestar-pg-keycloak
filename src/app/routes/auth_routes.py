@@ -8,7 +8,6 @@ from litestar import Request, Response, get
 from litestar.response import Redirect
 
 from app import sessions
-from app.auth import current_session
 from app.oidc import OidcClient, OidcError, TokenInvalid
 
 STATE_COOKIE = "app_oauth_state"

@@ -18,7 +18,7 @@ from litestar.response import Template
 
 from app import sessions
 from app.auth import require_admin
-from app.kcadmin import AdminApiError, KeycloakAdmin
+from app.kcadmin import KeycloakAdmin
 
 PAGE_SIZE = 10
 

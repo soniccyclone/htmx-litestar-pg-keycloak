@@ -1,15 +1,18 @@
 """Tables, as typed descriptions of literal rows.
 
-No `relationship()` anywhere, deliberately. Foreign keys are declared so the database
-enforces them, but traversing one is an explicit join written where it is needed. That
-makes every query the code issues visible at the call site and makes an invisible N+1
-impossible to write by accident.
+No `relationship()` anywhere, deliberately. Where a foreign key exists it is declared so
+the database enforces it, but traversing one is always an explicit join written where it
+is needed. That keeps every query the code issues visible at the call site and makes an
+invisible N+1 impossible to write by accident.
+
+Note that neither table below carries a foreign key: both reference users, and users live
+in the identity provider, not here.
 """
 from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text
+from sqlalchemy import DateTime, Index, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 

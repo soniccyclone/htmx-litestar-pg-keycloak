@@ -27,7 +27,7 @@ from litestar.response import Redirect, Response
 from litestar_htmx import ClientRedirect
 
 from app import sessions
-from app.oidc import OidcClient, OidcError, TokenInvalid
+from app.oidc import OidcClient, OidcError
 
 SESSION_KEY = "app_session"
 

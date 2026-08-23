@@ -512,3 +512,46 @@ after a successful `make up`; a later `make up` compares and warns, naming `make
 `make reset` forgets the hash. Host-side state rather than anything in the volume, which
 keeps it simple and transparent; the worst failure mode is a spurious warning after
 someone deletes the file.
+
+### CUJ-11: the warm-restart number from stage 1 did not survive the real stack
+
+Stage 1 measured a warm restart at **5.6s** and the CUJ document turned that into
+`test_warm_restart_is_materially_faster_than_a_cold_one` with a `< 20s` threshold. It
+failed at **31.3s**, and chasing it produced the most useful sequence of the whole build.
+
+What the 5.6s figure actually measured: two services (no app, no build context),
+`podman-compose stop` then `up -d`. Not comparable to the shipped stack.
+
+Three attempts, each disproved by measurement rather than reasoning:
+
+1. **Blamed `--build` in `make up`.** Removed it — `up` now builds only when the image is
+   missing, which is right anyway since source is bind-mounted and the server reloads.
+   Still **25.4s**. Not the cause.
+2. **Tried `compose stop` + `compose start`.** The app came back **unhealthy**:
+   `cannot reach the identity provider ... Connection refused`. `podman compose start`
+   launches every service at once and **ignores `depends_on` health conditions**, unlike
+   `up`. Worth knowing, and a nice incidental proof that CUJ-12's fail-loudly startup
+   check does its job — it caught a real ordering bug rather than serving a broken site.
+3. **Tried `compose stop` + `compose up`.** **33.8s**, and the containers came back with a
+   fresh uptime: podman-compose *recreates* on `up` rather than restarting stopped
+   containers. There is no cheap reuse path through compose at all.
+
+Doing the ordering by hand (`podman start` per service, waiting for health between)
+reached **21.1s**. Better, and still dominated by Keycloak: a JVM service takes most of
+ten seconds to come back however it is started. That floor is not going anywhere.
+
+**The question was wrong.** The dev loop does not restart Keycloak. `src/` is bind-mounted
+and the server reloads, so editing Python costs nothing at all. What is worth making fast
+is restarting *the app*: **9.5s**, with Postgres and Keycloak untouched.
+
+So `make restart` now recycles the app container alone, and the timing test — which I
+invented in stage 2, and which CUJ-11's actual outcome (persistence, not speed) never
+asked for — is replaced by two tests that assert something true and worth protecting:
+
+- `test_a_signed_in_session_survives_an_app_restart` — the payoff for keeping sessions in
+  Postgres instead of process memory, and a test that would fail the moment someone
+  "simplified" them into an in-memory dict.
+- `test_restarting_the_app_leaves_the_provider_and_database_running` — the dev loop stays
+  cheap.
+
+The README's "warm restart is about 6" was wrong and is corrected to the measured numbers.
