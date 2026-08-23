@@ -94,6 +94,216 @@
       ]
     },
     {
+      "username": "carol",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "carol@example.test",
+      "firstName": "Carol",
+      "lastName": "Nunez",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "devpassword",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "dave",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "dave@example.test",
+      "firstName": "Dave",
+      "lastName": "Okonkwo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "devpassword",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "erin",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "erin@example.test",
+      "firstName": "Erin",
+      "lastName": "Petrova",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "devpassword",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "frank",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "frank@example.test",
+      "firstName": "Frank",
+      "lastName": "Quintero",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "devpassword",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "grace",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "grace@example.test",
+      "firstName": "Grace",
+      "lastName": "Rahman",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "devpassword",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "heidi",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "heidi@example.test",
+      "firstName": "Heidi",
+      "lastName": "Silva",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "devpassword",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "ivan",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "ivan@example.test",
+      "firstName": "Ivan",
+      "lastName": "Tanaka",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "devpassword",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "judy",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "judy@example.test",
+      "firstName": "Judy",
+      "lastName": "Ueda",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "devpassword",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "karl",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "karl@example.test",
+      "firstName": "Karl",
+      "lastName": "Vasquez",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "devpassword",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "lena",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "lena@example.test",
+      "firstName": "Lena",
+      "lastName": "Wong",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "devpassword",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "mallory",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "mallory@example.test",
+      "firstName": "Mallory",
+      "lastName": "Xu",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "devpassword",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "niaj",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "niaj@example.test",
+      "firstName": "Niaj",
+      "lastName": "Yilmaz",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "devpassword",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "olivia",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "olivia@example.test",
+      "firstName": "Olivia",
+      "lastName": "Zhao",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "devpassword",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "peggy",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "peggy@example.test",
+      "firstName": "Peggy",
+      "lastName": "Adeyemi",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "devpassword",
+          "temporary": false
+        }
+      ]
+    },
+    {
       "username": "service-account-webapp",
       "enabled": true,
       "serviceAccountClientId": "webapp",

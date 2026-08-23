@@ -371,3 +371,31 @@ store's tests need an expiry case, not only round-trip.
 Greenfield: no existing tests, so no convention to match. Adopting pytest defaults — `tests/test_*.py`,
 snake_case function names stating condition and expectation. Integration tests drive the real stack;
 `create_test_client` covers the app-only cases.
+
+## Stage 3 — implementation notes
+
+### CUJ-02: the test harness could not log in, and the reason is worth keeping
+
+The auth-code flow worked under curl during stage 1 but returned **400** from the pytest helper.
+Cause, found by logging the outgoing request rather than guessing: httpx sent **no `Cookie` header
+at all**.
+
+Keycloak marks `AUTH_SESSION_ID`, `KC_AUTH_SESSION_HASH` and `KC_RESTART` as `Secure; SameSite=None`
+(noted in stage 1). Browsers send `Secure` cookies to `http://localhost` because localhost counts as
+a trustworthy origin. Python's `http.cookiejar`, which httpx uses, applies the plain RFC rule and
+refuses to send them over plain HTTP. So the login POST arrived with no session context and Keycloak
+answered 400.
+
+This is a **test-harness** problem, not an application one — real browsers are unaffected. The
+helper now builds the `Cookie` header by hand from the jar. Two wrong guesses preceded the fix
+(cookie *merging*, then the form action), both discarded once the request log showed the header was
+simply absent. Worth remembering as the general lesson: log what was actually sent before theorising
+about why the far end rejected it.
+
+Second, smaller: the login page carries more than one `action=`, so the helper now targets
+`id="kc-form-login"` specifically rather than taking the first match.
+
+### CUJ-02: seed grown to 16 humans
+
+Two accounts cannot demonstrate paging, which the CUJ requires. The seed now carries alice (admin),
+bob (plain) and fourteen more, plus the service account.
